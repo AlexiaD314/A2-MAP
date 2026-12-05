@@ -8,10 +8,11 @@ import interpreter.model.adt.IHeap;
 import interpreter.model.exp.IExp;
 import interpreter.model.value.IValue;
 import interpreter.model.value.RefValue;
+import java.util.Optional;
 
 public record NewStmt(String varName, IExp exp) implements IStmt {
     @Override
-    public PrgState execute(PrgState state) throws MyException {
+    public Optional<PrgState> execute(PrgState state) throws MyException {
         IDictionary<String, IValue> symTable = state.getSymTable();
         IHeap heap = state.getHeap();
 
@@ -31,7 +32,7 @@ public record NewStmt(String varName, IExp exp) implements IStmt {
 
         int newAddr = heap.allocate(evalVal);
         symTable.update(varName, new RefValue(newAddr, refVal.locationType()));
-        return state;
+        return Optional.empty();
     }
 
     @Override

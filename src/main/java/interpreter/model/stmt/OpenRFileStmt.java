@@ -3,6 +3,7 @@ package interpreter.model.stmt;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.Optional;
 import interpreter.exceptions.MyException;
 import interpreter.exceptions.StatementException;
 import interpreter.model.PrgState;
@@ -14,7 +15,7 @@ import interpreter.model.value.IValue;
 public record OpenRFileStmt(IExp exp) implements IStmt {
 
     @Override
-    public PrgState execute(PrgState state) throws MyException {
+    public Optional<PrgState> execute(PrgState state) throws MyException {
         IValue val = exp.eval(state.getSymTable(), state.getHeap());
         if (val.getType().equals(new StringType())) {
             StringValue strVal = (StringValue) val;
@@ -33,7 +34,7 @@ public record OpenRFileStmt(IExp exp) implements IStmt {
         } else {
             throw new StatementException("Expression evaluated to non-string type.");
         }
-        return state;
+        return Optional.empty();
     }
 
     @Override
