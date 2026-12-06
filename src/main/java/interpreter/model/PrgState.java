@@ -1,13 +1,20 @@
 package interpreter.model;
 
+import interpreter.exceptions.MyException;
+import interpreter.exceptions.StatementException;
 import interpreter.model.adt.*;
 import interpreter.model.stmt.IStmt;
 import interpreter.model.value.IValue;
 import interpreter.model.value.StringValue;
 import java.io.BufferedReader;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class PrgState {
+    private static final AtomicInteger nextId = new AtomicInteger(1);
+
+    private final int id;
     private IStack<IStmt> exeStack;
     private IDictionary<String, IValue> symTable;
     private IList<IValue> out;
@@ -18,6 +25,7 @@ public class PrgState {
     public PrgState(IStack<IStmt> exeStack, IDictionary<String, IValue> symTable,
                     IList<IValue> out, IDictionary<StringValue, BufferedReader> fileTable,
                     IHeap heap, IStmt program) {
+        this.id = nextId.getAndIncrement();
         this.exeStack = exeStack;
         this.symTable = symTable;
         this.out = out;
@@ -30,6 +38,18 @@ public class PrgState {
     public static PrgState of(IStmt program) {
         return new PrgState(new MyStack<>(), new MyDictionary<>(), new MyList<>(),
                 new MyDictionary<>(), new MyHeap(), program);
+    }
+
+    public int getId() { return id; }
+
+    public boolean isNotCompleted() { return !exeStack.isEmpty(); }
+
+    public Optional<PrgState> oneStep() throws MyException {
+        if (exeStack.isEmpty()) {
+            throw new StatementException("program state stack is empty");
+        }
+        IStmt crtStmt = exeStack.pop();
+        return crtStmt.execute(this);
     }
 
     public IStack<IStmt> getExeStack() { return exeStack; }
@@ -51,6 +71,7 @@ public class PrgState {
 
     public String toLogString() {
         var sb = new StringBuilder();
+        sb.append("Id: ").append(id).append("\n\n");
         sb.append("ExeStack:\n");
         exeStack.toList().forEach(s -> sb.append(s).append('\n'));
         sb.append("SymTable:\n");
@@ -68,7 +89,8 @@ public class PrgState {
 
     @Override
     public String toString() {
-        return "PrgState{\n" +
+        return "Id: " + id + "\n" +
+                "PrgState{\n" +
                 "exeStack=" + exeStack + ",\n" +
                 "symTable=" + symTable + ",\n" +
                 "out=" + out + ",\n" +
