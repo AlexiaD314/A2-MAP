@@ -25,7 +25,7 @@ public class Controller {
             throw new MyException("Execution stack is empty!");
         }
         IStmt crtStmt = stk.pop();
-        return crtStmt.execute(state);
+        return crtStmt.execute(state).orElse(state);
     }
 
     public void allStep() throws MyException {
