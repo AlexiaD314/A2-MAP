@@ -103,4 +103,22 @@ class ForkStmtTest {
         assertTrue(outText.contains("30"));
         assertTrue(outText.contains("32"));
     }
+
+    @Test
+    void removeCompletedPrgKeepsOnlyRunningStates() throws MyException {
+        PrgState running = PrgState.of(new NopStmt());
+        PrgState completed = PrgState.of(new NopStmt());
+        completed.oneStep();
+
+        Repository repo = new Repository(
+                running,
+                tempDir.resolve("remove-completed.log").toString()
+        );
+        repo.setPrgList(List.of(running, completed));
+        Controller ctrl = new Controller(repo, false);
+
+        List<PrgState> remaining = ctrl.removeCompletedPrg(repo.getPrgList());
+        assertEquals(1, remaining.size());
+        assertEquals(running.getId(), remaining.getFirst().getId());
+    }
 }
