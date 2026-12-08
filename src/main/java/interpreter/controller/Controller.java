@@ -2,51 +2,99 @@ package interpreter.controller;
 
 import interpreter.exceptions.MyException;
 import interpreter.model.PrgState;
-import interpreter.model.adt.IStack;
-import interpreter.model.stmt.IStmt;
+import interpreter.model.adt.IHeap;
+import interpreter.model.value.IValue;
 import interpreter.repository.IRepository;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.Collectors;
+
 public class Controller {
-    private IRepository repo;
+    private final IRepository repo;
     private boolean displayFlag;
+    private ExecutorService executor;
 
     public Controller(IRepository repo, boolean displayFlag) {
         this.repo = repo;
         this.displayFlag = displayFlag;
     }
 
-    public void setDisplayFlag(boolean value) {
-        this.displayFlag = value;
+    public void setDisplayFlag(boolean displayFlag) {
+        this.displayFlag = displayFlag;
     }
 
-    public PrgState oneStep(PrgState state) throws MyException {
-        IStack<IStmt> stk = state.getExeStack();
-        if (stk.isEmpty()) {
-            throw new MyException("Execution stack is empty!");
-        }
-        IStmt crtStmt = stk.pop();
-        return crtStmt.execute(state).orElse(state);
+    public List<PrgState> removeCompletedPrg(List<PrgState> inPrgList) {
+        return inPrgList.stream()
+                .filter(PrgState::isNotCompleted)
+                .collect(Collectors.toList());
     }
 
-    public void allStep() throws MyException {
-        PrgState prg = repo.getCurrentPrg();
-
-        repo.logPrgStateExec();
-        if (displayFlag) {
-            display(prg);
+    private void collectGarbage(List<PrgState> prgList) {
+        if (prgList.isEmpty()) {
+            return;
         }
+        List<IValue> allSymTableValues = prgList.stream()
+                .flatMap(p -> p.getSymTable().toMap().values().stream())
+                .toList();
+        IHeap heap = prgList.getFirst().getHeap();
+        heap.setContent(GarbageCollector.safeGarbageCollector(allSymTableValues, heap.getContent()));
+    }
 
-        while (!prg.getExeStack().isEmpty()) {
-            oneStep(prg);
-            prg.getHeap().setContent(
-                    GarbageCollector.safeGarbageCollector(
-                            prg.getSymTable().toMap().values(),
-                            prg.getHeap().getContent()
-                    )
-            );
-            repo.logPrgStateExec();
+    public void oneStepForAllPrg(List<PrgState> prgList) throws MyException, InterruptedException {
+        for (PrgState prg : prgList) {
+            repo.logPrgStateExec(prg);
             if (displayFlag) {
                 display(prg);
+            }
+        }
+
+        List<Callable<Optional<PrgState>>> callList = prgList.stream()
+                .map(p -> (Callable<Optional<PrgState>>) p::oneStep)
+                .toList();
+
+        List<PrgState> newPrgList = new ArrayList<>();
+        for (Future<Optional<PrgState>> future : executor.invokeAll(callList)) {
+            try {
+                future.get().ifPresent(newPrgList::add);
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof MyException me) {
+                    throw me;
+                }
+                throw new MyException("unexpected error: " + e.getCause());
+            }
+        }
+
+        prgList.addAll(newPrgList);
+
+        for (PrgState prg : prgList) {
+            repo.logPrgStateExec(prg);
+            if (displayFlag) {
+                display(prg);
+            }
+        }
+
+        repo.setPrgList(prgList);
+    }
+
+    public void allStep() throws MyException, InterruptedException {
+        executor = Executors.newFixedThreadPool(2);
+        try {
+            List<PrgState> prgList = removeCompletedPrg(repo.getPrgList());
+            while (!prgList.isEmpty()) {
+                collectGarbage(prgList);
+                oneStepForAllPrg(prgList);
+                prgList = removeCompletedPrg(repo.getPrgList());
+            }
+        } finally {
+            if (executor != null) {
+                executor.shutdownNow();
             }
         }
     }

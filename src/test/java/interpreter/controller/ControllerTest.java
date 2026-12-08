@@ -18,7 +18,7 @@ class ControllerTest {
     @TempDir
     Path dir;
 
-    private PrgState run(IStmt program) throws MyException {
+    private PrgState run(IStmt program) throws MyException, InterruptedException {
         PrgState state = PrgState.of(program);
         var repo = new Repository(state, dir.resolve("log.txt").toString());
         new Controller(repo, false).allStep();
@@ -48,9 +48,7 @@ class ControllerTest {
     void oneStepOnEmptyStackThrowsAndExamplesRun() throws Exception {
         PrgState empty = PrgState.of(new NopStmt());
         empty.getExeStack().pop();
-        var repo = new Repository(empty, dir.resolve("empty.log").toString());
-        Controller ctrl = new Controller(repo, true);
-        assertThrows(MyException.class, () -> ctrl.oneStep(empty));
+        assertThrows(MyException.class, empty::oneStep);
 
         run(Examples.EX6);
         run(Examples.EX7);

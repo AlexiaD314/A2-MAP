@@ -10,10 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import interpreter.controller.Controller;
+import interpreter.controller.GarbageCollector;
 import interpreter.exceptions.MyException;
 import interpreter.model.PrgState;
-import interpreter.controller.GarbageCollector;
 import interpreter.model.adt.MyDictionary;
 import interpreter.model.adt.MyHeap;
 import interpreter.model.adt.MyList;
@@ -33,7 +32,6 @@ import interpreter.model.value.IValue;
 import interpreter.model.value.IntValue;
 import interpreter.model.value.RefValue;
 import interpreter.model.value.StringValue;
-import interpreter.repository.Repository;
 import interpreter.view.Examples;
 
 class FileStmtTest {
@@ -101,8 +99,6 @@ class FileStmtTest {
         new NopStmt().execute(state);
         assertEquals("nop", new NopStmt().toString());
 
-        Controller ctrl = new Controller(new Repository(state, dir.resolve("stmt.log").toString()), false);
-
         IStmt progTrue = new CompStmt(new VarDeclStmt("k", new IntType()),
                 new CompStmt(new AssignStmt("k", new ValueExp(new IntValue(1))),
                         new IfStmt(new RelationalExp(RelOp.LT, new VarExp("k"), new ValueExp(new IntValue(3))),
@@ -110,7 +106,7 @@ class FileStmtTest {
                                 new AssignStmt("k", new ValueExp(new IntValue(20))))));
         PrgState s1 = PrgState.of(progTrue);
         while (!s1.getExeStack().isEmpty()) {
-            ctrl.oneStep(s1);
+            s1.oneStep();
         }
         assertEquals(new IntValue(10), s1.getSymTable().lookup("k"));
 
@@ -121,15 +117,15 @@ class FileStmtTest {
                                 new AssignStmt("k", new ValueExp(new IntValue(20))))));
         PrgState s2 = PrgState.of(progFalse);
         while (!s2.getExeStack().isEmpty()) {
-            ctrl.oneStep(s2);
+            s2.oneStep();
         }
         assertEquals(new IntValue(20), s2.getSymTable().lookup("k"));
 
         PrgState badIf = PrgState.of(new IfStmt(new ValueExp(new IntValue(1)), new NopStmt(), new NopStmt()));
-        assertThrows(MyException.class, () -> ctrl.oneStep(badIf));
+        assertThrows(MyException.class, badIf::oneStep);
 
         PrgState badWhile = PrgState.of(new WhileStmt(new ValueExp(new IntValue(1)), new NopStmt()));
-        assertThrows(MyException.class, () -> ctrl.oneStep(badWhile));
+        assertThrows(MyException.class, badWhile::oneStep);
 
         assertThrows(MyException.class, () -> new AssignStmt("nope", new ValueExp(new IntValue(1))).execute(state));
         assertThrows(MyException.class, () -> new VarDeclStmt("x", new IntType()).execute(state));
@@ -156,9 +152,6 @@ class FileStmtTest {
 
     @Test
     void testWhileZeroOneAndNIterationsAndGcMissingAddr() throws Exception {
-        Controller ctrl = new Controller(
-                new Repository(PrgState.of(new NopStmt()), dir.resolve("while_gc.log").toString()), false);
-
         IStmt zeroLoop = new CompStmt(
                 new VarDeclStmt("x", new IntType()),
                 new CompStmt(
@@ -175,7 +168,7 @@ class FileStmtTest {
         );
         PrgState sZero = PrgState.of(zeroLoop);
         while (!sZero.getExeStack().isEmpty()) {
-            ctrl.oneStep(sZero);
+            sZero.oneStep();
         }
         assertEquals(new IntValue(5), sZero.getSymTable().lookup("x"));
 
@@ -192,13 +185,13 @@ class FileStmtTest {
         );
         PrgState sOne = PrgState.of(oneLoop);
         while (!sOne.getExeStack().isEmpty()) {
-            ctrl.oneStep(sOne);
+            sOne.oneStep();
         }
         assertEquals(new IntValue(0), sOne.getSymTable().lookup("v"));
 
         PrgState sEx10 = PrgState.of(Examples.EX10);
         while (!sEx10.getExeStack().isEmpty()) {
-            ctrl.oneStep(sEx10);
+            sEx10.oneStep();
         }
         assertEquals(new IntValue(4), sEx10.getOut().get(0));
         assertEquals(new IntValue(0), sEx10.getOut().get(4));

@@ -10,14 +10,15 @@ import java.util.Map;
 import java.util.Set;
 
 import interpreter.controller.Controller;
+import interpreter.controller.GarbageCollector;
 import interpreter.exceptions.ADTException;
 import interpreter.exceptions.RepositoryException;
 import interpreter.model.PrgState;
-import interpreter.controller.GarbageCollector;
 import interpreter.model.adt.IDictionary;
 import interpreter.model.adt.MyDictionary;
 import interpreter.model.adt.MyHeap;
 import interpreter.model.adt.MyList;
+import interpreter.model.stmt.NopStmt;
 import interpreter.model.type.IntType;
 import interpreter.model.value.IValue;
 import interpreter.model.value.IntValue;
@@ -84,12 +85,13 @@ class MyDictionaryTest {
         assertNotNull(heap.toString());
 
         Repository emptyRepo = new Repository(tempDir.resolve("empty.log").toString());
-        assertNull(emptyRepo.getCurrentPrg());
+        assertTrue(emptyRepo.getPrgList().isEmpty());
 
         Path subDir = tempDir.resolve("subdir");
         Files.createDirectories(subDir);
         Repository badRepo = new Repository(subDir.toString());
-        assertThrows(RepositoryException.class, badRepo::logPrgStateExec);
+        PrgState samplePrg = PrgState.of(new NopStmt());
+        assertThrows(RepositoryException.class, () -> badRepo.logPrgStateExec(samplePrg));
 
         PrgState prg = PrgState.of(Examples.EX1);
         Repository repo = new Repository(prg, tempDir.resolve("menu.log").toString());
